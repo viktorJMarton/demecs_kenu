@@ -1,0 +1,46 @@
+name: Calendar regression
+
+on:
+  push:
+    paths:
+      - 'flaskr/templates/base.html'
+      - 'flaskr/templates/partials/calendar_modal.html'
+      - 'flaskr/static/calendar-modal.js'
+      - 'flaskr/static/vendor/**'
+      - 'playwright/test_calendar_navigation.py'
+      - 'playwright/requirements.txt'
+      - '.github/workflows/calendar-regression.yml'
+  pull_request:
+    paths:
+      - 'flaskr/templates/base.html'
+      - 'flaskr/templates/partials/calendar_modal.html'
+      - 'flaskr/static/calendar-modal.js'
+      - 'flaskr/static/vendor/**'
+      - 'playwright/test_calendar_navigation.py'
+      - 'playwright/requirements.txt'
+      - '.github/workflows/calendar-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /flaskr/templates/base.html
+            /flaskr/templates/partials/calendar_modal.html
+            /flaskr/static/calendar-modal.js
+            /flaskr/static/vendor/
+            /playwright/requirements.txt
+            /playwright/test_calendar_navigation.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r playwright/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python playwright/test_calendar_navigation.py
