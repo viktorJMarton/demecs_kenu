@@ -44,6 +44,8 @@ The calendar partial has Git blob ID `3de0a5af8583a452fcd25807b9af2c74b88e3ba2` 
 - `.github/workflows/calendar-regression.yml` runs these tests on pushes and pull requests affecting the calendar. The test rejects unexpected external requests, including reintroduction of an external calendar script.
 - Deliberate library updates must change the versioned file and base-template reference together and pass this regression suite before deployment.
 
+All three local Chrome tests passed, and production navigation and date selection also passed after deployment. The first GitHub Actions attempt did not start a runner: GitHub reported an account billing lock. See [run 46300047011](https://github.com/viktorJMarton/demecs_kenu/actions/runs/46300047011). The workflow is configured, but automatic GitHub execution requires resolving that account restriction; until then, run the local command below before calendar deployments.
+
 Run locally:
 
 ```sh
