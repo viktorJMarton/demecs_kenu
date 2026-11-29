@@ -11,6 +11,7 @@ from flask import current_app
 
 from ..auth import login_required
 from ..services import content_service
+from ..image_utils import process_and_save_image
 
 bp = Blueprint('admin_content', __name__, url_prefix='/admin/content')
 
@@ -128,8 +129,7 @@ def update_section(slug: str):
                     # ensure unique name
                     base, ext = os.path.splitext(filename)
                     filename = f"{base}_{int(__import__('time').time())}{ext}"
-                    save_path = os.path.join(target_dir, filename)
-                    file_obj.save(save_path)
+                    filename = process_and_save_image(file_obj, target_dir, filename)
                     # store relative path under uploads folder
                     card['image'] = os.path.join('content', 'info_cards', filename).replace('\\', '/')
                 elif existing:
@@ -146,8 +146,7 @@ def update_section(slug: str):
                     filename = secure_filename(file_obj.filename)
                     base, ext = os.path.splitext(filename)
                     filename = f"{base}_{int(__import__('time').time())}{ext}"
-                    save_path = os.path.join(target_dir, filename)
-                    file_obj.save(save_path)
+                    filename = process_and_save_image(file_obj, target_dir, filename)
                     h['image'] = os.path.join('content', 'info_cards', filename).replace('\\', '/')
                 elif existing:
                     h['image'] = existing

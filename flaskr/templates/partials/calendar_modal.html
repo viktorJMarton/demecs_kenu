@@ -87,8 +87,7 @@
               {% set percent = ((participants / max_participants) * 100)|int if max_participants > 0 else 0 %}
 
               <div class="flex justify-between items-center text-xs mb-1">
-                <span class="text-base-content/60">Foglaltság:</span>
-                <span class="font-semibold text-base-content/80">{{ participants }} / {{ max_participants }} fő</span>
+                <span class="font-semibold text-base-content/80">{{ [max_participants - participants, 0]|max }} hely maradt</span>
               </div>
 
               <progress
@@ -550,8 +549,13 @@
     window.openTourDetailsView = window.openTourDetailsDownload;
 
     // Túrák már be vannak töltve a HTML-ben Flask-ből
-    const allTourItems = document.querySelectorAll('.tour-item');
-    let currentMonth = clampMonthKey(new Date().toISOString().substr(0, 7)); // YYYY-MM formátum
+    const allTourItems = toursContainer.querySelectorAll('.tour-item');
+    const upcomingMonths = Array.from(allTourItems, item => item.dataset.tourMonth)
+      .filter(month => month && month >= minMonthKey)
+      .sort();
+    let currentMonth = upcomingMonths[0] || minMonthKey;
+    // Focus controls the displayed month; value only controls the selected day.
+    calendar.setAttribute('focused-date', `${currentMonth}-01`);
     updateNavButtonState();
     styleShadowNavButtons();
 
@@ -612,6 +616,10 @@
 
       // Kis késleltetés a loading effektushoz
       setTimeout(() => {
+        // Ignore an outdated render when the visitor changes months quickly.
+        if (monthToRender !== currentMonth) return;
+        hideNoToursMessage();
+        hideAllToursButton();
         // Töröljük a tours-container tartalmát (beleértve a dinamikusan betöltött elemeket is)
         toursContainer.innerHTML = '';
 
@@ -628,6 +636,14 @@
             visibleCount++;
           }
         });
+
+        if (visibleCount === 0) {
+          const message = document.createElement('p');
+          message.className = 'text-center py-8 text-base-content/70';
+          message.setAttribute('role', 'status');
+          message.textContent = 'Ebben a hónapban nincs meghirdetett túra. Válassz másik hónapot a nyilakkal.';
+          toursContainer.appendChild(message);
+        }
 
         // console.log(`📊 ${visibleCount} túra jelenik meg a ${monthToRender} hónapban`);
 
@@ -883,8 +899,7 @@
         <!-- Foglaltság progress bar -->
         <div class="mt-2">
           <div class="flex justify-between items-center text-xs mb-1">
-            <span class="text-base-content/60">Foglaltság:</span>
-            <span class="font-semibold text-base-content/80">${participants} / ${maxParticipants} fő</span>
+            <span class="font-semibold text-base-content/80">${Math.max(0, maxParticipants - participants)} hely maradt</span>
           </div>
           <progress class="progress ${progressClass} w-full h-2" value="${percent}" max="100"></progress>
         </div>
@@ -1312,94 +1327,25 @@
 
     // Cally naptár hónap váltás figyelés - shadow DOM kompatibilis
     function observeCalendarChanges() {
-      let lastDetectedMonth = '';
-
+      // Read Cally's public API: value is the selection, not the visible month.
       const detectCurrentMonth = () => {
-        // Próbáljuk meg különböző módokon megtalálni a hónap információt
-        let monthText = '';
-
-        // 1. Shadow DOM elérés próbálása
-        if (calendar.shadowRoot) {
-          const shadowElements = calendar.shadowRoot.querySelectorAll('*');
-          for (let element of shadowElements) {
-            const text = element.textContent || '';
-            if (text.match(/\d{4}/) && text.match(/(január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)/i)) {
-              monthText = text.trim();
-              break;
-            }
-          }
+        const focusedDate = calendar.focusedDate || calendar.getAttribute('focused-date');
+        const newMonth = focusedDate?.slice(0, 7);
+        if (!/^\d{4}-\d{2}$/.test(newMonth || '')) return;
+        const safeMonth = clampMonthKey(newMonth);
+        if (safeMonth !== newMonth) {
+          calendar.focusedDate = `${safeMonth}-01`;
         }
-
-        // 2. Normál DOM keresés
-        if (!monthText) {
-          const normalElements = calendar.querySelectorAll('*');
-          for (let element of normalElements) {
-            const text = element.textContent || '';
-            if (text.match(/\d{4}/) && text.match(/(január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)/i)) {
-              monthText = text.trim();
-              break;
-            }
-          }
+        if (safeMonth !== currentMonth) {
+          currentMonth = safeMonth;
+          filterToursByMonth(currentMonth, true);
         }
-
-        // 3. Calendar value alapú detekció (Cally sajátosság)
-        if (!monthText && calendar.value) {
-          const dateValue = new Date(calendar.value);
-          if (!isNaN(dateValue.getTime())) {
-            const year = dateValue.getFullYear();
-            const month = dateValue.getMonth();
-            const monthNames = ['január', 'február', 'március', 'április', 'május', 'június',
-              'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
-            monthText = `${year}. ${monthNames[month]}`;
-          }
-        }
-
-        // console.log('🔍 Detektált hónap szöveg:', monthText);
-
-        if (monthText && monthText !== lastDetectedMonth) {
-          // console.log('🗓️ Hónap változás észlelve:', monthText);
-          lastDetectedMonth = monthText;
-
-          const yearMatch = monthText.match(/(\d{4})/);
-          const monthMatch = monthText.match(/(január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)/i);
-
-          if (yearMatch && monthMatch) {
-            const year = yearMatch[1];
-            const monthNames = ['január', 'február', 'március', 'április', 'május', 'június',
-              'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
-            const monthIndex = monthNames.findIndex(name =>
-              name.toLowerCase() === monthMatch[1].toLowerCase()) + 1;
-            const newMonth = `${year}-${monthIndex.toString().padStart(2, '0')}`;
-
-            const safeMonth = clampMonthKey(newMonth);
-            if (safeMonth !== newMonth) {
-              // console.log(`⛔ Korábbi hónap blokkolva: ${newMonth}`);
-              nudgeNavButton(prevCalendarNav);
-            }
-
-            if (safeMonth !== currentMonth) {
-              // console.log(`📅 Hónap váltás: ${currentMonth} → ${safeMonth}`);
-              currentMonth = safeMonth;
-              updateNavButtonState();
-              styleShadowNavButtons();
-
-              // Hónap váltáskor elrejtjük az "Összes túra megjelenítése" gombot
-              hideAllToursButton();
-
-              // Loading indikátorral frissítjük a túrákat
-              filterToursByMonth(currentMonth, true);
-              // A markTourDaysInCalendar() már meghívódik a filterToursByMonth-ban
-            } else {
-              updateNavButtonState();
-              styleShadowNavButtons();
-            }
-          }
-        }
-
-        return monthText;
+        updateNavButtonState();
+        styleShadowNavButtons();
       };
+      calendar.addEventListener('pagechange', detectCurrentMonth);
+      calendar.addEventListener('focusday', detectCurrentMonth);
 
-      // Navigációs kattintások figyelése
       calendar.addEventListener('click', (event) => {
         const target = event.target;
 

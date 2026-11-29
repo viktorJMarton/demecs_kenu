@@ -169,14 +169,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // console.log('Túra kiválasztva:', tour);
   }
 
-  // Initiális naptár beállítás - aktuális hónap mutatása
+  // The calendar partial owns the displayed month via focused-date.
   function initializeCalendarMonth() {
-    if (calendar) {
-      // Aktuális dátum beállítása
-      const today = new Date().toISOString().split('T')[0];
-      calendar.setAttribute('value', today);
-    }
-
     // Túrák betöltése
     loadFutureTours();
   }
